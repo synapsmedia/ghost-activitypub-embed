@@ -382,11 +382,12 @@ const styles = `
   text-align: center;
   color: #666;
 }
+/* Inside the feed container, which has the border and the rounded corners */
 .error {
-  padding: 1rem;
+  padding: var(--padding);
   color: #e53935;
-  border: 1px solid #e53935;
-  border-radius: 4px;
+  font-size: 1.4em;
+  line-height: 1.5;
 }
 dialog {
   border: none;
@@ -923,7 +924,13 @@ class GhostActivityPubEmbed extends HTMLElement {
         }
       });
       if (!response.ok) {
-        return [new Error(`HTTP error! status: ${response.status}`), null];
+        const error = new Error(`HTTP error! status: ${response.status}`);
+        // Cloudflare asks for a browser check, which a proxy (and other fediverse
+        // servers) can't pass. Without a proxy the browser only sees a CORS error.
+        if (response.headers.get('cf-mitigated') === 'challenge') {
+          error.userMessage = `This site asks visitors to pass a Cloudflare check, so its profile can't be loaded here, and most of the fediverse can't reach it either. The site's owner can let /.ghost/activitypub/ and /.well-known/ through in Cloudflare.`;
+        }
+        return [error, null];
       }
 
       return [null, await response.json()];
@@ -1024,7 +1031,7 @@ class GhostActivityPubEmbed extends HTMLElement {
     } catch (error) {
       console.error('Error fetching feed:', error);
       this.shadowRoot.querySelector('.feed-container').innerHTML = `
-          <div class="error">Error loading feed: ${error.message}</div>
+          <div class="error">${escapeHtml(error.userMessage || `Error loading feed: ${error.message}`)}</div>
         `;
     }
   }
