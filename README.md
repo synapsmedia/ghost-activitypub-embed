@@ -7,7 +7,8 @@ A custom element (a.k.a. web component) to display the latest notes from a Ghost
 - Zero dependencies - pure vanilla JavaScript web component
 - Displays profile header with name, username, image, and summary
 - Shows the latest notes from the ActivityPub feed
-- Renders note content and attached image
+- Renders note content and attached images: one, or up to four in a grid, with their alt text
+- Full screen image viewer: shows the alt text, moves between a post's images with the arrow keys, the on-screen arrows or a swipe
 - Formats and displays post dates
 - Handles errors gracefully
 - Customizable with CSS
@@ -107,6 +108,7 @@ Proxy server should accept requests starting with `/.ghost/activitypub/` and rea
 - `feed-item-content` - The feed item content
 - `feed-author` - The feed author
 - `feed-author-avatar` - The feed author avatar
+- `feed-item-images` - A post's attached images
 
 **Examples of using CSS parts:**
 

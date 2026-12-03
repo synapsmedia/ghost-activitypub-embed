@@ -310,12 +310,72 @@ const styles = `
 .feed-item-content .ellipsis::after {
   content: '…';
 }
-.feed-item .feed-item-image {
+/* Attached images: one as it is, two to four in a grid like Ghost's own feed */
+.feed-item-images {
+  margin-top: 0.5rem;
+}
+.feed-item-images[data-count="1"] .feed-item-image {
+  display: block;
   max-width: 100%;
   max-height: 200px;
   height: auto;
-  margin-top: 0.5rem;
   border-radius: 4px;
+}
+.feed-item-images:not([data-count="1"]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 4px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.feed-item-images[data-count="2"] {
+  aspect-ratio: 2 / 1;
+}
+.feed-item-images[data-count="3"] .feed-item-image-button:first-child {
+  grid-row: span 2;
+}
+.feed-item-images:not([data-count="1"]) .feed-item-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.feed-item-image-button {
+  display: block;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background: var(--border-color);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.feed-item-images[data-count="1"] .feed-item-image-button {
+  display: inline-block;
+  max-width: 100%;
+  background: none;
+}
+.feed-item-image-button[hidden] {
+  display: none;
+}
+.feed-item-image-button:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: -2px;
+}
+/* More than four (other servers allow it): the fourth says how many more */
+.feed-item-image-button[data-more]::after {
+  content: attr(data-more);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 2em;
+  font-weight: 600;
 }
 .loading {
   padding: 1rem;
@@ -353,11 +413,112 @@ dialog .close-dialog {
   vertical-align: middle;
   align-items: center;
 }
-dialog .feed-item-image {
+dialog .close-dialog,
+dialog .lightbox-nav {
+  cursor: pointer;
+  z-index: 1;
+}
+dialog .close-dialog:hover,
+dialog .lightbox-nav:hover {
+  background-color: rgba(21, 23, 26, 0.8);
+}
+
+/* The image viewer: the whole screen, the alt text under the image */
+dialog.lightbox-open {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+dialog.lightbox-open::backdrop {
+  background-color: rgba(0, 0, 0, 0.9);
+}
+dialog.lightbox-open .dialog-content {
+  height: 100%;
+}
+.lightbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 72px 72px 20px;
+}
+.lightbox-image {
   display: block;
-  margin: auto;
-  max-width: 100vw;
-  max-height: 100vh;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lightbox-caption {
+  flex: 0 0 auto;
+  max-width: 640px;
+  max-height: 25vh;
+  overflow-y: auto;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: rgba(21, 23, 26, 0.6);
+  color: #fff;
+  font-family: var(--font-family);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-line;
+  text-align: center;
+}
+.lightbox-caption:empty {
+  display: none;
+}
+.lightbox-counter {
+  position: fixed;
+  top: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+dialog .lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(21, 23, 26, 0.5);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+dialog .lightbox-prev {
+  left: 16px;
+}
+dialog .lightbox-next {
+  right: 16px;
+}
+dialog .lightbox-nav[hidden],
+.lightbox-counter[hidden] {
+  display: none;
+}
+@media (max-width: 600px) {
+  .lightbox {
+    padding: 72px 8px 12px;
+  }
+  dialog .lightbox-prev {
+    left: 8px;
+  }
+  dialog .lightbox-next {
+    right: 8px;
+  }
 }
 .follow-modal {
   background-color: white;
@@ -384,7 +545,7 @@ dialog .feed-item-image {
   display: inline-flex;
 }
 `
-const avatarPlaceholder = 'https://static.ghost.org/v5.0.0/images/orb-email-head-static.png';
+const avatarPlaceholder ='https://static.ghost.org/v5.0.0/images/orb-email-head-static.png';
 
 /**
  * Text for HTML, and URLs for attributes (http and https only)
@@ -633,15 +794,34 @@ class GhostActivityPubEmbed extends HTMLElement {
   }
 
   /**
+   * A post's images: Ghost sends one `Image` or an array of up to four, with the
+   * alt text as `name`. Other servers (e.g. Mastodon, in a parent) send `Document`s.
+   * Each opens the viewer; the grid shows four, the rest are in the viewer.
+   */
+  renderImages(attachments) {
+    const images = [].concat(attachments || [])
+      .filter((a) => a && (a.type === 'Image' || (a.type === 'Document' && /^image\//.test(a.mediaType || ''))))
+      .map((a) => ({ url: safeUrl(firstUrl(a.url)), alt: typeof a.name === 'string' ? a.name.trim() : '' }))
+      .filter((image) => image.url);
+
+    if (!images.length) {
+      return '';
+    }
+
+    const shown = Math.min(images.length, 4);
+    return `<div class="feed-item-images" data-count="${shown}" part="feed-item-images">${images.map((image, i) => {
+      const more = i === 3 && images.length > 4 ? ` data-more="+${images.length - 4}"` : '';
+      const label = image.alt ? '' : ` aria-label="Open image ${i + 1} of ${images.length}"`;
+      return `<button type="button" class="feed-item-image-button" data-index="${i}"${label}${more}${i >= 4 ? ' hidden' : ''}><img class="feed-item-image" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" loading="lazy"></button>`;
+    }).join('')}</div>`;
+  }
+
+  /**
    * A note, or an article as a preview card. `link` makes the date a link to the post,
    * `profileLink` the author's avatar, name and handle links to their profile.
    */
   renderPost(note, profileData, { className = '', link = '', fullDate = false, profileLink = '' } = {}) {
-    // Handle attachments (images); a note with several images has an array
-    const attachment = [].concat(note.attachment || [])
-      .filter((a) => a && a.type === 'Image' && safeUrl(a.url))
-      .map((a) => `<img class="feed-item-image" src="${escapeHtml(safeUrl(a.url))}" alt="${escapeHtml(a.name || 'Attached image')}">`)
-      .join('');
+    const attachment = this.renderImages(note.attachment);
 
     const date = escapeHtml(note.published ? this.formatDate(note.published, fullDate) : '');
     const dateLink = safeUrl(link);
@@ -830,7 +1010,8 @@ class GhostActivityPubEmbed extends HTMLElement {
   }
 
   initDialog() {
-    if (this.dialogInitiated) return;
+    // A new feed render brings a new dialog
+    if (this.dialog?.isConnected) return;
 
     this.dialog = this.shadowRoot.querySelector('dialog');
     this.dialogContent = this.dialog.querySelector('.dialog-content');
@@ -840,21 +1021,113 @@ class GhostActivityPubEmbed extends HTMLElement {
       this.dialog.close();
     });
 
-    this.dialogInitiated = true;
+    this.dialog.addEventListener('close', () => {
+      this.dialog.classList.remove('lightbox-open');
+      this._gallery = null;
+    });
+
+    // The image viewer: arrow keys, the on-screen arrows, or a swipe
+    this.dialog.addEventListener('keydown', (event) => {
+      if (!this._gallery || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.stepGallery(event.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
+
+    this.dialog.addEventListener('click', (event) => {
+      const nav = event.target.closest('.lightbox-nav');
+      if (nav && this._gallery) {
+        this.stepGallery(nav.classList.contains('lightbox-next') ? 1 : -1);
+      }
+    });
+
+    let touchStart = null;
+    this.dialog.addEventListener('touchstart', (event) => {
+      touchStart = this._gallery && event.touches.length === 1
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+        : null;
+    }, { passive: true });
+    this.dialog.addEventListener('touchend', (event) => {
+      if (!touchStart || !this._gallery) return;
+      const dx = event.changedTouches[0].clientX - touchStart.x;
+      const dy = event.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+        this.stepGallery(dx < 0 ? 1 : -1);
+      }
+    });
   }
 
   showDialog(content) {
     this.initDialog();
+    this._gallery = null;
+    this.dialog.classList.remove('lightbox-open');
     this.dialogContent.innerHTML = content.outerHTML;
-    this.dialog.showModal();
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+    }
+  }
+
+  /**
+   * Full screen viewer for a post's images, from the one clicked
+   */
+  showGallery(images, index) {
+    this.initDialog();
+    this._gallery = { images, index };
+    this.dialog.classList.add('lightbox-open');
+
+    const several = images.length > 1;
+    this.dialogContent.innerHTML = `
+      <figure class="lightbox">
+        <img class="lightbox-image" alt="">
+        <figcaption class="lightbox-caption" aria-hidden="true"></figcaption>
+      </figure>
+      <div class="lightbox-counter" aria-live="polite"${several ? '' : ' hidden'}></div>
+      <button type="button" class="lightbox-nav lightbox-prev" aria-label="Previous image"${several ? '' : ' hidden'}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button type="button" class="lightbox-nav lightbox-next" aria-label="Next image"${several ? '' : ' hidden'}><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`;
+
+    this.renderGalleryImage();
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+    }
+  }
+
+  stepGallery(step) {
+    const { images, index } = this._gallery;
+    // Round and round: the last image goes on to the first
+    this._gallery.index = (index + step + images.length) % images.length;
+    this.renderGalleryImage();
+  }
+
+  renderGalleryImage() {
+    const { images, index } = this._gallery;
+    const image = images[index];
+
+    const img = this.dialogContent.querySelector('.lightbox-image');
+    img.src = image.src;
+    img.alt = image.alt;
+    this.dialogContent.querySelector('.lightbox-caption').textContent = image.alt;
+    this.dialogContent.querySelector('.lightbox-counter').textContent = `${index + 1} / ${images.length}`;
+
+    // The next ones load while this one is looked at
+    for (const step of [1, -1]) {
+      const neighbour = images[(index + step + images.length) % images.length];
+      if (neighbour !== image) {
+        new Image().src = neighbour.src;
+      }
+    }
   }
 
   connectedCallback() {
     this.fetchFeed();
 
     this.shadowRoot.addEventListener('click', (event) => {
-      if (event.target.matches('.feed-item .feed-item-image')) {
-        this.showDialog(event.target);
+      const thumbnail = event.target.closest('.feed-item-image-button');
+      if (thumbnail) {
+        const images = Array.from(thumbnail.closest('.feed-item-images').querySelectorAll('.feed-item-image'))
+          .map((img) => ({ src: img.currentSrc || img.src, alt: img.getAttribute('alt') || '' }));
+        this.showGallery(images, Number(thumbnail.dataset.index) || 0);
       }
 
       if (event.target.matches('.copy-handle *')) {
