@@ -1,10 +1,3 @@
-## [0.11.1](https://github.com/synapsmedia/ghost-activitypub-embed/compare/v0.11.0...v0.11.1) (2026-12-03)
-
-
-### Bug Fixes
-
-* a clear message when a Cloudflare check blocks the profile, error box no longer clipped ([b8db76b](https://github.com/synapsmedia/ghost-activitypub-embed/commit/b8db76bcb818240e31a15003148f8d91894e7cc2))
-
 # [0.11.0](https://github.com/synapsmedia/ghost-activitypub-embed/compare/v0.10.0...v0.11.0) (2026-12-03)
 
 
