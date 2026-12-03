@@ -545,6 +545,10 @@ dialog .lightbox-nav[hidden],
   display: inline-flex;
 }
 `
+// The feed: this many posts, from at most this many outbox pages
+const FEED_SIZE = 10;
+const FEED_MAX_PAGES = 5;
+
 const avatarPlaceholder ='https://static.ghost.org/v5.0.0/images/orb-email-head-static.png';
 
 /**
@@ -775,6 +779,16 @@ class GhostActivityPubEmbed extends HTMLElement {
   /**
    * Format the feed item content based on its type
    */
+  /**
+   * What the feed shows, like the Posts tab in Ghost's social web: notes (and
+   * articles with include-posts) but no reposts, and no replies, threads included
+   */
+  isFeedItem(item) {
+    return item?.type === 'Create'
+      && item.object?.type && (item.object.type === 'Note' || (this.hasAttribute('include-posts') && item.object.type === 'Article'))
+      && !item.object.inReplyTo;
+  }
+
   renderItem(item, profileData) {
     // A single post is shown whatever its type; the feed shows articles only with include-posts
     const includePosts = this.hasAttribute('include-posts') || this.hasAttribute('post');
@@ -970,19 +984,25 @@ class GhostActivityPubEmbed extends HTMLElement {
             throw new Error('Invalid feed format: missing "first" property');
           }
 
-          // Fetch the actual items from the "first" URL
-          const [firstError, itemsData] = await this.fetchEndpoint(outboxData.first);
-          if (firstError) {
-            throw firstError;
+          // Replies and reposts are in the outbox too, and aren't shown: page on
+          // until there are 10 posts, or 5 pages were read
+          let page = outboxData.first;
+          for (let pages = 0; page && items.length < FEED_SIZE && pages < FEED_MAX_PAGES; pages++) {
+            const [pageError, itemsData] = await this.fetchEndpoint(page);
+            const valid = !pageError && Array.isArray(itemsData?.orderedItems);
+            if (!valid && pages === 0) {
+              throw pageError || new Error('Invalid feed format: missing "orderedItems" array');
+            }
+            if (!valid) {
+              // Show what the earlier pages had
+              break;
+            }
+
+            items.push(...itemsData.orderedItems.filter((item) => this.isFeedItem(item)));
+            page = typeof itemsData.next === 'string' ? itemsData.next : itemsData.next?.id;
           }
 
-          // Check if we have items to display
-          if (!itemsData.orderedItems || !Array.isArray(itemsData.orderedItems)) {
-            throw new Error('Invalid feed format: missing "orderedItems" array');
-          }
-
-          // Get the first 10 items
-          items = itemsData.orderedItems?.slice(0, 10) || [];
+          items = items.slice(0, FEED_SIZE);
         }
       }
 
