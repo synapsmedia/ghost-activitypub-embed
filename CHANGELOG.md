@@ -1,3 +1,15 @@
+# [0.11.0](https://github.com/synapsmedia/ghost-activitypub-embed/compare/v0.10.0...v0.11.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* leave replies out of the feed, like Ghost's Posts tab ([e884d18](https://github.com/synapsmedia/ghost-activitypub-embed/commit/e884d18ea9e481da2ea94e1b77b73865f8285602))
+
+
+### Features
+
+* up to four images per note in a grid, full screen viewer with alt text and arrows ([465ae55](https://github.com/synapsmedia/ghost-activitypub-embed/commit/465ae55c0db5533ce51a31da9a534d364fb481a2))
+
 # [0.10.0](https://github.com/synapsmedia/ghost-activitypub-embed/compare/v0.9.1...v0.10.0) (2026-11-27)
 
 
