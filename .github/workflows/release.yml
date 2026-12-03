@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - main
+  # Run again from GitHub (Actions > Release > Run workflow), e.g. after a failed publish
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -35,6 +37,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx semantic-release
+
+      # npm can take minutes to list a new version, and jsDelivr keeps serving the old
+      # one as @latest when it's purged before. package.json has the version released
+      # (or the current one, when there was nothing to release).
+      - name: Wait for npm to list the version as latest
+        run: |
+          version=$(node -p "require('./package.json').version")
+          for i in $(seq 1 60); do
+            latest=$(npm view @synapsmedia/ghost-activitypub-embed dist-tags.latest --prefer-online 2>/dev/null || true)
+            if [ "$latest" = "$version" ]; then
+              echo "npm lists $version as latest"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::npm doesn't list $version as latest after 10 minutes; purging anyway"
 
       - name: Purge jsDelivr cache
         uses: gacts/purge-jsdelivr-cache@v1
